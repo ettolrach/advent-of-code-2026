@@ -1,0 +1,121 @@
+proc itoa = (long int num) string: if num = LENG 0
+                                   then ""
+                                   else begin
+                                         { actual parameters are constants, so redeclare it as a
+                                           mutuble variable. }
+                                         long int x := num;
+                                         string s := "00000000000000000000";
+                                         int i := 20;
+                                         while x /= LENG 0 do
+                                            int this_place_val = SHORTEN (x %* LENG 10);
+                                            x %:= LENG 10;
+                                            s[i] := REPR (this_place_val + 48);
+                                            i -:= 1
+                                         od;
+                                         int start := 1;
+                                         while s[start] = "0" do start +:= 1 od;
+                                         s[start:20]
+                                   end fi;
+
+proc waypoint_index = (char current) int: begin
+      if current = "r" then 0
+      elif current = "o" then 1
+      elif current = "y" then 2
+      elif current = "g" then 3
+      elif current = "b" then 4
+      elif current = "v" then 5
+      else 42 fi
+end;
+
+proc calculate_distance = (int current, int next) int: ((next - current - 1) %* 6) + 1;
+
+{ bool is "Nothing" }
+mode MaybeChar = union(char, bool);
+proc get_maybe_char = MaybeChar: begin
+      {puts("in get_maybe_char'n");}
+      char this_char = getchar;
+      if this_char = eof_char
+      then false
+      else this_char
+      fi
+end;
+
+mode State = struct (long int distance, int current);
+
+proc update_state = (State state, char waypoint) State: begin
+      int this_waypoint = waypoint_index(waypoint);
+      { gracefully handle a trailing newline, should it occur }
+      if this_waypoint = 10
+      then state
+      else begin
+            int this_distance = calculate_distance(current of state, this_waypoint);
+            (distance of state + LENG this_distance, this_waypoint)
+      end
+      fi
+end;
+
+{ module Vector is written by me, licenced under Apache-2.0.
+  originally from <https://github.com/ettolrach/ettol-lib68> }
+access Vector begin
+      mode VecIter = struct (ref Vec v, int current);
+      proc next = (ref VecIter v_iter) MaybeChar: begin
+            if current of v_iter = len of v of v_iter
+            then false
+            else begin
+                  current of v_iter +:= 1;
+                  (row of v of v_iter)[current of v_iter]
+            end fi
+      end;
+
+      proc foldl_stdin_char = (proc(State, char) State f, State init, ref VecIter iter) State: begin
+            case next(iter) in
+               (char c): foldl_stdin_char(f, f(init, c), iter)
+            out init
+            esac
+      end;
+
+      Vec input := vec_new;
+      char this_char := "c";
+      while this_char := getchar; this_char /= eof_char do
+         if this_char /= "'n"
+         then input +:= this_char
+         fi
+      od;
+
+      { part 1 }
+      State init_state = (LENG 0, 0);
+      VecIter iter := (input, 0);
+      State final_state = foldl_stdin_char(update_state, init_state, iter);
+      puts(itoa(distance of final_state));
+      putchar("'n");
+
+      { part 2 }
+      [1:6]int colour_map := (0, 0, 0, 0, 0, 0);
+      for i from 1 to len of input do
+         colour_map[waypoint_index((row of input)[i]) + 1] +:= 1
+      od;
+
+      long int total_distance := LENG (colour_map[1] * 6);
+      { reset red to zero so we don't add it again when finding the best candidate colour later. }
+      colour_map[1] := 0;
+      int current_colour := 1;
+
+      for i from 2 to 6 do begin
+            int best_colour := 0;
+            for candidate from 1 to 5 while best_colour = 0 do
+               if colour_map[(current_colour - candidate - 1) %* 6 + 1] /= 0
+               then best_colour := candidate
+               fi
+            od;
+            { extra guard for when we don't have six colours. we ought not to do anything when we
+              are at a non-existent colour. }
+            if best_colour > 0 then begin
+                  int next_colour = (current_colour - best_colour - 1) %* 6 + 1;
+                  total_distance +:= LENG ((6 - best_colour) + 6 * (colour_map[next_colour] - 1));
+                  colour_map[next_colour] := 0;
+                  current_colour := next_colour
+            end fi
+      end od;
+      puts(itoa(total_distance));
+      puts("'n")
+end
