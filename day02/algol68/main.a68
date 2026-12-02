@@ -44,14 +44,8 @@ mode State = struct (long int distance, int current);
 
 proc update_state = (State state, char waypoint) State: begin
       int this_waypoint = waypoint_index(waypoint);
-      { gracefully handle a trailing newline, should it occur }
-      if this_waypoint = 10
-      then state
-      else begin
-            int this_distance = calculate_distance(current of state, this_waypoint);
-            (distance of state + LENG this_distance, this_waypoint)
-      end
-      fi
+      int this_distance = calculate_distance(current of state, this_waypoint);
+      (distance of state + LENG this_distance, this_waypoint)
 end;
 
 { module Vector is written by me, licenced under Apache-2.0.
